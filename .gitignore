@@ -1,0 +1,8 @@
+node_modules/
+.DS_Store
+Thumbs.db
+*.log
+
+# Archivos que genera la app al usarla (grabaciones y registros de latencia)
+drum-air-*.wav
+drum-air-latencia*.json

@@ -1,0 +1,16 @@
+Muestras de caja derivadas de "Frankensnare" de Karoryfer Samples
+https://github.com/sfzinstruments/karoryfer.frankensnare
+Licencia: CC0 1.0 Universal (dominio público). Uso libre, incluido comercial.
+
+Modificaciones: se mezclaron los micrófonos "top" y "oh" de la caja de 14", se recortaron
+a 1.2 s con fundido final, se convirtieron a mono 44.1 kHz y se normalizó el pico a -3 dB.
+
+----
+Bombo, hi-hat (cerrado, abierto y pedal), toms, crash y ride derivados de "Big Rusty Drums"
+de Karoryfer Samples: https://github.com/sfzinstruments/karoryfer.big-rusty-drums
+Licencia: CC0 1.0 Universal (dominio público). Uso libre, incluido comercial.
+
+Piezas usadas: bombo 24", hi-hat 14", tom 14", tom 18", crash 17", ride 22".
+Modificaciones: se mezclaron los micrófonos cercano ("cl"/"kick") y de ambiente ("oh") de cada pieza,
+se recortaron a la duración de cada una con fundido final, se convirtieron a mono 44.1 kHz y se
+normalizó el pico a -3 dB. Se eligieron 3-5 capas de intensidad y 2 variaciones por pieza.
