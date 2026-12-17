@@ -7,14 +7,14 @@ Batería virtual en el navegador: la cámara sigue tus muñecas (MediaPipe Pose)
 Desde esta carpeta, con Node (no necesita Python):
 
 ```bash
-npx --yes serve -l 5173 .
+npx --yes serve -l 5190 .
 ```
 
-o con Python: `python -m http.server 5173`.
+o con Python: `python -m http.server 5190`.
 
-En Windows basta con **doble clic en `iniciar.bat`**: arranca el servidor (necesita Node.js) y abre el navegador en `http://localhost:5173`.
+En Windows basta con **doble clic en `iniciar.bat`**: arranca el servidor (necesita Node.js) y abre el navegador en `http://localhost:5190`.
 
-Abre http://localhost:5173 en Chrome o Edge, pulsa **Iniciar cámara y audio** y permite la cámara.
+Abre http://localhost:5190 en Chrome o Edge, pulsa **Iniciar cámara y audio** y permite la cámara.
 (La cámara solo funciona en `localhost` o HTTPS, no abriendo el archivo con doble clic.)
 Necesita internet la primera vez para bajar MediaPipe y su modelo desde CDN.
 

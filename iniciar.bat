@@ -9,8 +9,8 @@ if errorlevel 1 (
   exit /b 1
 )
 echo.
-echo  Drum Air en http://localhost:5173   (cierra esta ventana para apagar el servidor)
+echo  Drum Air en http://localhost:5190   (cierra esta ventana para apagar el servidor)
 echo.
-start "" cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:5173"
-call npx --yes serve --no-clipboard -l 5173 .
+start "" cmd /c "timeout /t 3 /nobreak >nul & start http://localhost:5190"
+call npx --yes serve --no-clipboard -l 5190 .
 pause
