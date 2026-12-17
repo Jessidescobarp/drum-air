@@ -90,13 +90,14 @@ Precisión aproximada: ±20 ms (el micrófono también tiene su retraso). El res
 
 Cambia a **Bajo** en el panel (grupo *Instrumento*) o con la tecla **B**. La app ve **las dos manos y los dedos** (MediaPipe HandLandmarker) y dibuja un bajo virtual sobre el video:
 
-- **Mano del mástil** (la izquierda si eres diestro): según dónde la pongas a lo largo del mástil se fija el **traste** (separación real de trastes; antes de la cejuela = cuerda al aire). Puedes usar el centro de la palma o la punta del índice.
-- **Mano que puntea** (la derecha): pasa la punta de un dedo (índice y medio por defecto) **por una cuerda**, de arriba a abajo o al revés, dentro de la zona rosa. Suena en el mismo frame del cruce, sin esperar a que el dedo frene; cuanto más rápido, más fuerte.
+- El bajo se dibuja **en diagonal, como se sostiene de verdad** (cabeza arriba, cuerpo con pastillas y puente abajo). Puedes moverlo, inclinarlo y cambiarle el tamaño y la separación de las cuerdas en el panel.
+- **Mano del mástil** (la izquierda si eres diestro): **cada dedo** (1 índice … 4 meñique) pisa la cuerda y el traste que tiene debajo. Un dedo doblado sobre el mástil pisa (hay una opción para que baste con ponerlo encima); las cuerdas sin dedo suenan al aire, y si dos dedos están en la misma cuerda manda el más cercano al puente.
+- **Mano que puntea** (la derecha): mueve los dedos **a través de las cuerdas** sobre las pastillas (zona rosa); cada cuerda que cruza un dedo suena, más fuerte cuanto más rápido, en el mismo frame del cruce. Eliges con cuántos dedos puntear: índice y medio, tres, cuatro o los cinco. La cuerda se dobla bajo el dedo que la toca.
 - **Diestro / zurdo**, **4, 5 o 6 cuerdas** (E A D G · B E A D G · B E A D G C) y afinación (estándar, drop D, medio tono o un tono abajo).
 - **Bajos y técnicas**: Fender Precision, Fender Jazz Bass, Music Man StingRay, Rickenbacker 4003, Höfner 500/1 y un Dark Black de 5 cuerdas; con dedos, púa, apagado (palm mute) y slap según el bajo. Todo es sonido de bajos reales muestreados, pero **solo el Jazz Bass (Squier Jazz) y el Rickenbacker (el 4001, antecesor del 4003) son del instrumento en sí**; para los demás no hay muestras libres, así que suena el bajo real más parecido en timbre y el panel lo avisa.
 - Muestras CC0 de Karoryfer Samples y el Rickenbacker 4001 de Project 16 (**CC BY-NC-SA, solo uso no comercial**); ver `src/audio/bass/LICENSE.txt`. Se regeneran con `python3 tools/build_bass_samples.py <clones> src/audio/bass`.
 
-Ajustes útiles: *Solo cuentan los dedos* (si suenan cuerdas al mover toda la mano), sensibilidad, altura/separación de las cuerdas y largo del mástil.
+Ajustes útiles: *Dedos que puntean*, *Cómo pisan los dedos*, *Solo cuentan los dedos* (si suenan cuerdas al mover toda la mano), sensibilidad, y posición, inclinación, tamaño y separación de cuerdas del bajo.
 
 ## Estructura
 

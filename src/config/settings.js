@@ -10,13 +10,15 @@ export const DEFAULTS = {
   bassTuning: 'standard',
   bassHand: 'right',     // 'right' = diestro (mástil con la izquierda) | 'left' = zurdo
   bassFrets: 12,         // trastes visibles/tocables
-  bassFretPoint: 'palm', // 'palm' | 'index': qué punto de la mano del mástil marca el traste
-  bassFingers: 'im',     // 'im' índice+medio | 'imr' +anular | 'all' los cinco
-  bassSens: 1,
+  bassPress: 'curl',     // 'curl' = pisa el dedo doblado sobre el mástil | 'over' = basta con ponerlo encima
+  bassFingers: 'imrp',   // dedos que puntean: 'im' | 'imr' | 'imrp' (cuatro, sin pulgar) | 'all' los cinco
+  bassSens: 1.2,
   bassFingerOnly: false, // ignorar el movimiento de toda la mano, solo cuentan los dedos
-  bassY: 0.55,           // altura de las cuerdas
-  bassSpread: 0.3,       // separación entre la primera y la última cuerda
-  bassNeck: 0.55,        // largo del mástil (fracción del ancho)
+  bassPosX: 0.82,        // posición del puente (0..1 del ancho)
+  bassPosY: 0.68,        // posición del puente (0..1 del alto)
+  bassAngle: 28,         // inclinación del mástil en grados
+  bassSize: 0.62,        // largo del mástil (en alturas de imagen)
+  bassGap: 0.055,        // separación entre cuerdas en la cejuela (en alturas de imagen)
   bassShowHands: true,   // dibujar el esqueleto de las manos
   // Qué se detecta
   source: 'pose',        // 'pose' (muñecas) | 'stick' (baquetas por color)

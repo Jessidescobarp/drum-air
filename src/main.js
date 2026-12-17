@@ -105,7 +105,7 @@ function applyAll() {
 
 function hint() {
   if (isBass()) {
-    setMsg('Bajo: la mano del mástil (' + (settings.bassHand === 'left' ? 'derecha' : 'izquierda') + ') fija el traste según dónde la pongas; con la otra pasa la punta de un dedo por una cuerda para tocarla.');
+    setMsg('Bajo: apoya los dedos de la mano del mástil (' + (settings.bassHand === 'left' ? 'derecha' : 'izquierda') + ') sobre una cuerda y un traste para pisarla; con la otra mueve los dedos a través de las cuerdas para tocarlas.');
     stage.classList.remove('pick');
     return;
   }
@@ -184,9 +184,10 @@ async function switchInstrument() {
 function bassCfg() {
   return {
     count: settings.bassStrings, tuning: settings.bassTuning, frets: settings.bassFrets,
-    lefty: settings.bassHand === 'left', fretPoint: settings.bassFretPoint, fingers: settings.bassFingers,
+    lefty: settings.bassHand === 'left', press: settings.bassPress, fingers: settings.bassFingers,
     sens: settings.bassSens, fingerOnly: settings.bassFingerOnly,
-    y: settings.bassY, spread: settings.bassSpread, neck: settings.bassNeck,
+    gap: settings.bassGap, size: settings.bassSize, angle: settings.bassAngle, bx: settings.bassPosX, by: settings.bassPosY,
+    aspect: overlay.canvas.width / overlay.canvas.height,
     smoothing: { minCutoff: settings.smoothMin, beta: settings.smoothBeta },
   };
 }
@@ -198,7 +199,7 @@ function bassStep(t) {
   out.handsN = seen.length;
   for (const e of out.events) {
     bassEngine.play(e);
-    const text = `${noteName(e.midi)}  ·  cuerda ${e.string + 1}, traste ${e.fret}`;
+    const text = `${noteName(e.midi)}  ·  cuerda ${e.string + 1}, ${e.fret ? 'traste ' + e.fret : 'al aire'}`;
     bassView.pluck(e.string, e.velocity, text, t + settings.displayDelayMs);
     $('piece').textContent = text;
     $('hits').textContent = ++hitCount;
@@ -292,7 +293,7 @@ function tick(_now, meta) {
   let bassFrame = null;
   if (isBass()) {
     if (ready.has('hands')) bassFrame = bassStep(t);
-  } else {
+  } else if (ready.has(settings.source)) { // al volver de otro instrumento, el modelo puede estar aún cargando
     points = active.detect(video, t);
     if (settings.useFeet && active !== pose && ready.has('pose')) points = points.concat(pose.detect(video, t));
   }
@@ -375,7 +376,7 @@ function tick(_now, meta) {
     const feetTxt = settings.useFeet ? ` · ${feetN} de 2 pies` : '';
     if (isBass()) {
       $('pts').textContent = bassFrame
-        ? `${bassFrame.handsN} de 2 manos · traste ${bassFrame.fret}${bassFrame.fretVisible ? '' : ' (mano del mástil no visible)'}`
+        ? `${bassFrame.handsN} de 2 manos · trastes ${bassFrame.stringFrets.join('/')}${bassFrame.fretVisible ? '' : ' (mano del mástil no visible)'}`
         : 'cargando…';
     } else $('pts').textContent = (active === stick ? `${handsN} de 2 baquetas · ${stick.maskCount} px de color` : `${handsN} de 2 manos`) + feetTxt;
   }
@@ -408,7 +409,7 @@ function render() {
   overlay.draw(current.points, current.maskInfo);
   if (isBass() && current.bass) {
     bassView.draw(overlay.g, overlay.canvas.width, overlay.canvas.height, {
-      ...current.bass, frets: settings.bassFrets, lefty: settings.bassHand === 'left', showHands: settings.bassShowHands,
+      ...current.bass, frets: settings.bassFrets, showHands: settings.bassShowHands,
     });
   }
   drawLiveStats();

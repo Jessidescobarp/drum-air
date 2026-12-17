@@ -84,18 +84,60 @@ export function fretStable(u, frets, prev, h = 0.18) {
 
 // ---------------------------------------------------------------- disposición en pantalla
 /**
- * Mástil y cuerdas en coordenadas de espejo para un diestro (cabeza a la izquierda de la pantalla).
- * Para un zurdo se refleja todo con mx().
+ * El bajo en diagonal, como se sostiene de verdad: cabeza arriba a la izquierda y cuerpo abajo a la derecha
+ * (en el espejo, para un diestro; un zurdo lo ve reflejado). Todo se calcula en un espacio "isótropo"
+ * (x·aspecto, y) para que ángulos y distancias sean reales aunque la imagen sea 16:9.
+ *
+ * Coordenadas locales: s = a lo largo de las cuerdas desde la cejuela (hacia el puente), v = a lo ancho,
+ * positivo hacia las cuerdas graves (el lado de arriba en pantalla). Unidades: alto de la imagen.
+ *
+ * @param {{count:number, gap?:number, size?:number, angle?:number, bx?:number, by?:number, aspect?:number, lefty?:boolean}} o
+ *   gap = separación entre cuerdas en la cejuela, size = largo del mástil, angle = inclinación en grados,
+ *   (bx, by) = posición del puente en la imagen (0..1).
  */
-export function makeLayout({ count, y = 0.55, spread = 0.3, neck = 0.55, nut = 0.06 }) {
-  const strings = Array.from({ length: count }, (_, i) => (count === 1 ? y : y - spread / 2 + (spread * i) / (count - 1)));
-  const neckEnd = nut + neck;
-  return { count, nut, neckEnd, pluck0: neckEnd + 0.02, pluck1: 0.9, strings, y, spread };
+export function makeLayout({ count, gap = 0.055, size = 0.62, angle = 28, bx = 0.82, by = 0.68, aspect = 16 / 9, lefty = false }) {
+  const angleRad = (angle * Math.PI) / 180;
+  const a = { x: Math.cos(angleRad), y: Math.sin(angleRad) };   // de la cejuela hacia el puente
+  const p = { x: Math.sin(angleRad), y: -Math.cos(angleRad) };  // perpendicular, hacia las cuerdas graves
+  const neckLen = size;
+  const Lstr = neckLen * 1.5;                                    // largo de cuerda: mástil + zona de pastillas
+  const B = { x: bx * aspect, y: by };
+  const N = { x: B.x - a.x * Lstr, y: B.y - a.y * Lstr };
+  const taper = 0.4;                                             // el mástil se ensancha hacia el puente
+  const half = (count - 1) / 2;
+  const gapAt = (s) => gap * (1 + taper * Math.min(1, Math.max(0, s / Lstr)));
+  return {
+    count, aspect, lefty, angle: angleRad, a, p, N, B, neckLen, Lstr, gap, taper, half, gapAt,
+    pluck0: neckLen + 0.03, pluck1: Lstr + 0.02,
+    /** v de la cuerda i a la altura s (la 0 es la más grave, arriba). */
+    laneV: (i, s) => (half - i) * gapAt(s),
+    /** punto de la imagen (espejo, 0..1) -> {s, v} */
+    toLocal(x, y) {
+      const X = (lefty ? 1 - x : x) * aspect;
+      const dx = X - N.x, dy = y - N.y;
+      return { s: dx * a.x + dy * a.y, v: dx * p.x + dy * p.y };
+    },
+    /** {s, v} -> punto de la imagen (espejo, 0..1) */
+    toScreen(s, v) {
+      const X = N.x + a.x * s + p.x * v, Y = N.y + a.y * s + p.y * v;
+      return { x: lefty ? 1 - X / aspect : X / aspect, y: Y };
+    },
+  };
 }
-export const mx = (x, lefty) => (lefty ? 1 - x : x);
 
-/** x (espejo) -> posición normalizada sobre el mástil. */
-export const neckU = (x, layout, lefty) => (mx(x, lefty) - layout.nut) / (layout.neckEnd - layout.nut);
+/**
+ * Qué cuerda y qué traste pisa un dedo cuya punta está en (s, v), o null si no está sobre el mástil.
+ * `prevString`/`prevFret` (del frame anterior) dan algo de histéresis para que no salte por temblor.
+ */
+export function pressAt(layout, s, v, frets, prevString = null, prevFret = null) {
+  const u = s / layout.neckLen;
+  if (u < 0 || u > 1.04) return null;
+  const idx = layout.half - v / layout.gapAt(s);
+  if (idx < -0.65 || idx > layout.count - 1 + 0.65) return null;
+  let string = Math.min(layout.count - 1, Math.max(0, Math.round(idx)));
+  if (prevString != null && Math.abs(idx - prevString) < 0.62) string = prevString;
+  return { string, fret: Math.max(1, fretStable(u, frets, prevFret)), u };
+}
 
 // ---------------------------------------------------------------- roles de las manos
 export const TIP = { thumb: 4, index: 8, middle: 12, ring: 16, pinky: 20 };
@@ -135,12 +177,12 @@ export function assignHands(hands, prev = {}, lefty = false) {
 export const PLUCK_DEFAULTS = { minSpeed: 0.55, maxSpeed: 3.2, refractoryMs: 70, pad: 0.04, floor: 0.25 };
 
 /**
- * Detecta cuándo la punta de un dedo cruza la línea de una cuerda dentro de la zona de pulsación.
+ * Detecta cuándo la punta de un dedo cruza una cuerda (de lado a lado) dentro de la zona de pulsación.
  * No espera a que el dedo frene (como la batería): suena en el mismo frame del cruce.
  */
 export class StringPlucker {
   constructor() {
-    this.prev = new Map();     // id de punta -> {x,y,py,t}
+    this.prev = new Map();     // id de punta -> {s,v,pv,t}
     this.lastHit = new Map();  // índice de cuerda -> t del último disparo
   }
 
@@ -149,9 +191,10 @@ export class StringPlucker {
   }
 
   /**
-   * @param {{id:string,x:number,y:number,py?:number,t:number}[]} tips  puntas ya suavizadas (espejo)
-   * @param {{strings:number[],pluck0:number,pluck1:number}} layout  coordenadas del diestro
-   * @param {{lefty?:boolean,sens?:number,fingerOnly?:boolean}&Partial<typeof PLUCK_DEFAULTS>} cfg
+   * @param {{id:string,s:number,v:number,pv?:number,t:number}[]} tips  puntas ya suavizadas, en coordenadas locales
+   *   (pv = v de la palma, solo para "solo cuentan los dedos")
+   * @param {ReturnType<typeof makeLayout>} layout
+   * @param {{sens?:number,fingerOnly?:boolean}&Partial<typeof PLUCK_DEFAULTS>} cfg
    * @returns {{string:number,velocity:number,speed:number,id:string,t:number}[]}
    */
   update(tips, layout, cfg = {}) {
@@ -163,20 +206,20 @@ export class StringPlucker {
     for (const tip of tips) {
       seen.add(tip.id);
       const p = this.prev.get(tip.id);
-      this.prev.set(tip.id, { x: tip.x, y: tip.y, py: tip.py ?? tip.y, t: tip.t });
+      this.prev.set(tip.id, { s: tip.s, v: tip.v, pv: tip.pv ?? tip.v, t: tip.t });
       if (!p) continue;
       const dt = tip.t - p.t;
       if (dt <= 0 || dt > 120) continue;
-      let dy = tip.y - p.y;
-      if (c.fingerOnly) dy -= (tip.py ?? tip.y) - p.py; // quita lo que se movió toda la mano
-      const speed = Math.abs(dy) / (dt / 1000);
+      let dv = tip.v - p.v;
+      if (c.fingerOnly) dv -= (tip.pv ?? tip.v) - p.pv; // quita lo que se movió toda la mano
+      const speed = Math.abs(dv) / (dt / 1000);
       if (speed < minS) continue;
-      for (let i = 0; i < layout.strings.length; i++) {
-        const ys = layout.strings[i];
-        if ((p.y - ys) * (tip.y - ys) >= 0) continue; // no cruzó esta cuerda
-        const frac = (ys - p.y) / (tip.y - p.y);
-        const xc = mx(p.x + (tip.x - p.x) * frac, c.lefty);
-        if (xc < layout.pluck0 - c.pad || xc > layout.pluck1 + c.pad) continue;
+      for (let i = 0; i < layout.count; i++) {
+        const lp = p.v - layout.laneV(i, p.s), lc = tip.v - layout.laneV(i, tip.s);
+        if (lp * lc >= 0) continue; // no cruzó esta cuerda
+        const frac = lp / (lp - lc);
+        const sc = p.s + (tip.s - p.s) * frac;
+        if (sc < layout.pluck0 - c.pad || sc > layout.pluck1 + c.pad) continue;
         const tc = p.t + dt * frac;
         if (tc - (this.lastHit.get(i) ?? -1e9) < c.refractoryMs) continue;
         this.lastHit.set(i, tc);
