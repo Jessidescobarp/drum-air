@@ -12,6 +12,11 @@ import { PIECE_INFO, R_MIN, R_MAX, sanitizeZones, zoneAt, routeHit, footOverride
 import { MicMeter } from './calibration/MicMeter.js';
 import { OnsetDetector, matchOnsets, summarize, recommend } from './calibration/calibration.js';
 import { DEFAULTS, loadSettings, saveSettings } from './config/settings.js';
+import { HandSource } from './tracking/HandSource.js';
+import { BassEngine } from './audio/BassEngine.js';
+import { BassTracker } from './bass/BassTracker.js';
+import { BassOverlay } from './ui/BassOverlay.js';
+import { resolveType, noteName, stringNotes } from './bass/bass.js';
 
 const $ = (id) => document.getElementById(id);
 const video = $('video');
@@ -31,6 +36,11 @@ let active = sources[settings.source] || pose;
 const detector = new HitDetector();
 const audio = new AudioEngine();
 const overlay = new Overlay(canvas);
+const hands = new HandSource();            // manos y dedos (instrumento bajo)
+const bassEngine = new BassEngine(audio);
+const bassTracker = new BassTracker();
+const bassView = new BassOverlay();
+const isBass = () => settings.instrument === 'bass';
 const view = $('view');             // imagen retrasada (solo se ve si "Retardo de la imagen" > 0)
 const viewCtx = view.getContext('2d');
 const queue = new FrameQueue();     // frames procesados esperando a mostrarse
@@ -83,8 +93,8 @@ function applyAll() {
     zones = sanitizeZones(s.kitZones);
     zonesSrc = s.kitZones;
   }
-  const isEditing = s.kitOn && s.kitEdit;
-  overlay.setKit({ zones, show: s.kitOn && s.kitShow, edit: isEditing });
+  const isEditing = s.instrument === 'drums' && s.kitOn && s.kitEdit;
+  overlay.setKit({ zones, show: s.instrument === 'drums' && s.kitOn && s.kitShow, edit: isEditing });
   stage.classList.toggle('edit', isEditing);
 
   overlay.setMaskHue(s.stickHue);
@@ -94,6 +104,11 @@ function applyAll() {
 }
 
 function hint() {
+  if (isBass()) {
+    setMsg('Bajo: la mano del mástil (' + (settings.bassHand === 'left' ? 'derecha' : 'izquierda') + ') fija el traste según dónde la pongas; con la otra pasa la punta de un dedo por una cuerda para tocarla.');
+    stage.classList.remove('pick');
+    return;
+  }
   if (settings.source === 'stick') {
     setMsg(settings.stickPicked
       ? 'Baquetas: golpea hacia abajo. Si no las ve, ajusta el color en el panel o vuelve a hacer clic sobre la punta.'
@@ -113,6 +128,84 @@ async function ensureAudio() {
   }
   $('lat').textContent = audio.latencyMs.toFixed(0) + ' ms';
   $('snd').textContent = audio.samplesSummary;
+}
+
+function bassNoteText() {
+  const r = resolveType(settings.bassModel, settings.bassTech);
+  let t = r.model.real
+    ? `Muestras reales: ${r.model.nearest}.`
+    : `No hay muestras libres de este modelo: suena como ${r.model.nearest} (tono aproximado, no es ese bajo).`;
+  if (!r.exact) t += ` Esa técnica no existe para este bajo: uso "${r.tech}".`;
+  return t;
+}
+
+async function ensureHands() {
+  if (ready.has('hands')) return;
+  setMsg('Cargando el modelo de manos (la primera vez tarda unos segundos)…');
+  await hands.init();
+  ready.add('hands');
+}
+
+async function ensureBass() {
+  await ensureAudio();
+  const r = resolveType(settings.bassModel, settings.bassTech);
+  setMsg(`Cargando el sonido del bajo (${r.model.name})…`);
+  const ok = await bassEngine.use(r.typeId, (p) => setMsg(`Cargando el sonido del bajo… ${Math.round(p * 100)} %`));
+  $('snd').textContent = ok ? `bajo: muestras reales (${r.typeId})` : 'bajo: sintetizado (no cargaron las muestras)';
+  panel.setNote('bassModelNote', bassNoteText());
+  hint();
+}
+
+async function switchInstrument() {
+  bassTracker.reset();
+  detector.tracks.clear();
+  applyAll();
+  panel.refresh(settings);
+  if (!started) {
+    hint();
+    return;
+  }
+  try {
+    if (isBass()) {
+      await ensureHands();
+      await ensureBass();
+    } else if (!ready.has(settings.source)) {
+      setMsg('Cargando…');
+      await active.init();
+      ready.add(settings.source);
+    }
+    hint();
+  } catch (e) {
+    console.error(e);
+    setMsg('Error al cambiar de instrumento: ' + (e.message || e));
+  }
+}
+
+function bassCfg() {
+  return {
+    count: settings.bassStrings, tuning: settings.bassTuning, frets: settings.bassFrets,
+    lefty: settings.bassHand === 'left', fretPoint: settings.bassFretPoint, fingers: settings.bassFingers,
+    sens: settings.bassSens, fingerOnly: settings.bassFingerOnly,
+    y: settings.bassY, spread: settings.bassSpread, neck: settings.bassNeck,
+    smoothing: { minCutoff: settings.smoothMin, beta: settings.smoothBeta },
+  };
+}
+
+// Un frame del bajo: detecta las manos, las convierte en notas y las toca.
+function bassStep(t) {
+  const seen = hands.detect(video, t);
+  const out = bassTracker.update(seen, t, bassCfg());
+  out.handsN = seen.length;
+  for (const e of out.events) {
+    bassEngine.play(e);
+    const text = `${noteName(e.midi)}  ·  cuerda ${e.string + 1}, traste ${e.fret}`;
+    bassView.pluck(e.string, e.velocity, text, t + settings.displayDelayMs);
+    $('piece').textContent = text;
+    $('hits').textContent = ++hitCount;
+    $('vel').textContent = Math.round(e.velocity * 127);
+    if (rec.on) rec.hits.push([+(t - rec.t0).toFixed(1), +e.velocity.toFixed(3), e.id, noteName(e.midi)]);
+  }
+  return out;
 }
 
 async function switchSource(name) {
@@ -195,8 +288,14 @@ function tick(_now, meta) {
   const interval = lastT ? t - lastT : 0;
   lastT = t;
 
-  let points = active.detect(video, t);
-  if (settings.useFeet && active !== pose && ready.has('pose')) points = points.concat(pose.detect(video, t));
+  let points = [];
+  let bassFrame = null;
+  if (isBass()) {
+    if (ready.has('hands')) bassFrame = bassStep(t);
+  } else {
+    points = active.detect(video, t);
+    if (settings.useFeet && active !== pose && ready.has('pose')) points = points.concat(pose.detect(video, t));
+  }
   const procNow = performance.now() - t;
   procMs = procMs * 0.9 + procNow * 0.1;
   if (interval > 0 && interval < 500) statsInterval.push(interval);
@@ -215,7 +314,7 @@ function tick(_now, meta) {
     }
   }
 
-  const hits = detector.update(points);
+  const hits = isBass() ? [] : detector.update(points);
   for (const h of hits) {
     const route = routeHit(h, {
       kitOn: settings.kitOn, zones, strict: settings.kitStrict,
@@ -244,6 +343,7 @@ function tick(_now, meta) {
   const slot = {
     t,
     points,
+    bass: bassFrame,
     maskInfo: mi ? { mask: mi.mask.slice(), w: mi.w, h: mi.h } : null,
     canvas: null,
   };
@@ -273,7 +373,11 @@ function tick(_now, meta) {
     const feetN = points.filter((q) => q.id.startsWith('ankle')).length;
     const handsN = points.length - feetN;
     const feetTxt = settings.useFeet ? ` · ${feetN} de 2 pies` : '';
-    $('pts').textContent = (active === stick ? `${handsN} de 2 baquetas · ${stick.maskCount} px de color` : `${handsN} de 2 manos`) + feetTxt;
+    if (isBass()) {
+      $('pts').textContent = bassFrame
+        ? `${bassFrame.handsN} de 2 manos · traste ${bassFrame.fret}${bassFrame.fretVisible ? '' : ' (mano del mástil no visible)'}`
+        : 'cargando…';
+    } else $('pts').textContent = (active === stick ? `${handsN} de 2 baquetas · ${stick.maskCount} px de color` : `${handsN} de 2 manos`) + feetTxt;
   }
   if (now - fpsT0 >= 1000) {
     const dt = now - fpsT0;
@@ -302,6 +406,11 @@ function render() {
     viewCtx.drawImage(current.canvas, 0, 0, view.width, view.height);
   }
   overlay.draw(current.points, current.maskInfo);
+  if (isBass() && current.bass) {
+    bassView.draw(overlay.g, overlay.canvas.width, overlay.canvas.height, {
+      ...current.bass, frets: settings.bassFrets, lefty: settings.bassHand === 'left', showHands: settings.bassShowHands,
+    });
+  }
   drawLiveStats();
 }
 
@@ -486,10 +595,16 @@ const panel = new Panel($('panel'), {
     saveSettings(settings);
     applyAll();
     if (key === 'source') switchSource(value);
+    if (key === 'instrument') switchInstrument();
+    if (['bassModel', 'bassTech'].includes(key)) {
+      panel.setNote('bassModelNote', bassNoteText());
+      if (started) ensureBass().catch((e) => setMsg('No pude cargar el sonido del bajo: ' + (e.message || e)));
+    }
+    if (['bassHand', 'bassStrings', 'bassTuning'].includes(key)) bassTracker.reset();
     if (key === 'useFeet' && value && started) {
       ensurePose().catch((e) => setMsg('No pude cargar el modelo de pose para los pies: ' + (e.message || e)));
     }
-    if (['source', 'expMode', 'kitOn', 'useFeet'].includes(key)) panel.refresh(settings);
+    if (['source', 'expMode', 'kitOn', 'useFeet', 'instrument'].includes(key)) panel.refresh(settings);
     if (key === 'kitOn') hint();
     if (key === 'showStats') syncBar();
     if (['expMode', 'expTime', 'iso'].includes(key) && track) {
@@ -501,7 +616,8 @@ const panel = new Panel($('panel'), {
   actions: {
     async testSound() {
       await ensureAudio();
-      audio.snare(0.8);
+      if (isBass()) await testBass();
+      else audio.snare(0.8);
     },
     pickCountdown() {
       pickWithCountdown();
@@ -553,6 +669,8 @@ const panel = new Panel($('panel'), {
 
 applyAll();
 hint();
+panel.setNote('bassModelNote', bassNoteText());
+window.__drumAir = { settings, bassEngine, bassTracker, hands, audio }; // para las pruebas automáticas
 
 // ---------------------------------------------------------------- arranque y eventos
 startBtn.addEventListener('click', async () => {
@@ -564,14 +682,17 @@ startBtn.addEventListener('click', async () => {
     setMsg('Abriendo cámara…');
     await startCamera();
 
-    if (!ready.has(settings.source)) {
+    if (isBass()) {
+      await ensureHands();
+      await ensureBass();
+    } else if (!ready.has(settings.source)) {
       setMsg(settings.source === 'pose'
         ? 'Cargando modelo de pose (la primera vez tarda unos segundos)…'
         : 'Preparando…');
       await active.init();
       ready.add(settings.source);
     }
-    if (settings.useFeet && !ready.has('pose')) await ensurePose();
+    if (!isBass() && settings.useFeet && !ready.has('pose')) await ensurePose();
     started = true;
     requestAnimationFrame(render);
     hint();
@@ -583,6 +704,12 @@ startBtn.addEventListener('click', async () => {
 });
 
 // Aplica un color elegido (de un clic o de la cuenta atrás) a los ajustes de las baquetas.
+async function testBass() {
+  if (!bassEngine.ready) await ensureBass();
+  const notes = stringNotes(settings.bassStrings, settings.bassTuning);
+  notes.forEach((m, i) => setTimeout(() => bassEngine.play({ string: i, midi: m, velocity: 0.8 }), i * 380));
+}
+
 function applyPick(c) {
   if (!c) return;
   settings.stickPicked = true;
@@ -857,6 +984,11 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyR') toggleRecording();
   else if (e.code === 'KeyF') toggleStats();
   else if (e.code === 'KeyH') setClean(!clean);
+  else if (e.code === 'KeyB') {
+    settings.instrument = isBass() ? 'drums' : 'bass';
+    saveSettings(settings);
+    switchInstrument();
+  }
   else if (e.code === 'Escape' && clean) setClean(false);
 });
 
@@ -864,6 +996,6 @@ window.addEventListener('keydown', (e) => {
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Space' && audio.ctx) {
     e.preventDefault();
-    audio.snare(0.8);
+    if (isBass()) testBass(); else audio.snare(0.8);
   }
 });

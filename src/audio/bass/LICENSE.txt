@@ -1,0 +1,15 @@
+Muestras de bajo usadas por Drum Air (convertidas a mono/OGG, recortadas y niveladas con
+tools/build_bass_samples.py; cada tipo de bajo va en un archivo <tipo>.pack).
+
+CC0 1.0 (dominio publico) - Karoryfer Samples, https://github.com/sfzinstruments
+  Growlybass (Squier Jazz Bass)         -> jazz-dedos, jazz-apagado
+  Black And Blue Basses                 -> darkblack, babyblue
+  Pastabass (Squier Bass VI, 6 cuerdas) -> bass6-dedos, bass6-pua, bass6-pua-apagada
+  Meatbass (contrabajo Otto Rubner 1958)-> contrabajo
+
+CC BY-NC-SA 3.0 (modificada) - Rickenbacker 4001 por Project 16 (Olivier Loiseau),
+https://github.com/sfzinstruments/Project16Rickenbacker4001
+  -> rick-dedos, rick-pua, rick-apagado, rick-slap
+  Uso NO comercial, con atribucion y misma licencia. El autor permite usar el sonido gratis en
+  producciones musicales (tambien comerciales), pero NO incluirlo en otra libreria de muestras.
+  Si vas a publicar o vender esta app, quita los archivos rick-*.pack o pidele permiso al autor.

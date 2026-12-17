@@ -86,6 +86,18 @@ En el panel: **Calibración automática (micrófono)** → "Calibrar con micróf
 
 Precisión aproximada: ±20 ms (el micrófono también tiene su retraso). El resultado queda en el registro de latencia (`lastMicCalibration`).
 
+## Bajo
+
+Cambia a **Bajo** en el panel (grupo *Instrumento*) o con la tecla **B**. La app ve **las dos manos y los dedos** (MediaPipe HandLandmarker) y dibuja un bajo virtual sobre el video:
+
+- **Mano del mástil** (la izquierda si eres diestro): según dónde la pongas a lo largo del mástil se fija el **traste** (separación real de trastes; antes de la cejuela = cuerda al aire). Puedes usar el centro de la palma o la punta del índice.
+- **Mano que puntea** (la derecha): pasa la punta de un dedo (índice y medio por defecto) **por una cuerda**, de arriba a abajo o al revés, dentro de la zona rosa. Suena en el mismo frame del cruce, sin esperar a que el dedo frene; cuanto más rápido, más fuerte.
+- **Diestro / zurdo**, **4, 5 o 6 cuerdas** (E A D G · B E A D G · B E A D G C) y afinación (estándar, drop D, medio tono o un tono abajo).
+- **Bajos y técnicas**: Fender Precision, Fender Jazz Bass, Music Man StingRay, Rickenbacker 4003, Höfner 500/1 y un Dark Black de 5 cuerdas; con dedos, púa, apagado (palm mute) y slap según el bajo. Todo es sonido de bajos reales muestreados, pero **solo el Jazz Bass (Squier Jazz) y el Rickenbacker (el 4001, antecesor del 4003) son del instrumento en sí**; para los demás no hay muestras libres, así que suena el bajo real más parecido en timbre y el panel lo avisa.
+- Muestras CC0 de Karoryfer Samples y el Rickenbacker 4001 de Project 16 (**CC BY-NC-SA, solo uso no comercial**); ver `src/audio/bass/LICENSE.txt`. Se regeneran con `python3 tools/build_bass_samples.py <clones> src/audio/bass`.
+
+Ajustes útiles: *Solo cuentan los dedos* (si suenan cuerdas al mover toda la mano), sensibilidad, altura/separación de las cuerdas y largo del mástil.
+
 ## Estructura
 
 ```
@@ -111,3 +123,5 @@ Para añadir otra fuente (por ejemplo tobillos o un modelo propio) basta una cla
 - `src/calibration/` — `calibration.js` (detección de golpe en el micrófono, emparejamiento y recomendación; con tests) y `MicMeter.js` (captura del micrófono con AudioWorklet).
 - `src/kit/kit.js` — piezas, zonas, ruteo golpe → pieza y umbrales de los pies (lógica pura, con tests).
 - `src/audio/` — `AudioEngine.js` (9 piezas con muestras CC0, capas de intensidad, corte del hi-hat), `Recorder.js` + `wav.js` (grabación a WAV), `samples/` (ver `LICENSE.txt`).
+- `src/bass/` — `bass.js` (modelos, afinaciones, trastes, roles de las manos y pulsación de cuerdas; lógica pura con tests) y `BassTracker.js` (de manos a notas).
+- `src/tracking/HandSource.js` (MediaPipe HandLandmarker), `src/audio/BassEngine.js` (muestras por nota, capas y cuerda monofónica), `src/ui/BassOverlay.js` (mástil, cuerdas, manos), `src/audio/bass/` (muestras empaquetadas por bajo) y `tools/build_bass_samples.py` (las regenera).

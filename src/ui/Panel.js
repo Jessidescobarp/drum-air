@@ -1,3 +1,5 @@
+import { MODELS, TECHNIQUES, TUNINGS } from '../bass/bass.js';
+
 // Panel de configuración. Se construye a partir de SCHEMA: cada control lee y escribe una clave
 // de `settings` y avisa con onChange(key, value). Los controles de cámara que dependen del
 // hardware (exposición, ISO) solo aparecen si la cámara los ofrece (setCaps).
@@ -15,11 +17,58 @@ const el = (tag, attrs = {}, ...kids) => {
 };
 
 const isStick = (s) => s.source === 'stick';
+const isDrums = (s) => s.instrument === 'drums';
+const isBass = (s) => s.instrument === 'bass';
 const ms = (v) => `${v} ms`;
 
 export const SCHEMA = [
   {
+    title: 'Instrumento',
+    controls: [
+      {
+        key: 'instrument', type: 'select', label: 'Instrumento',
+        options: [['drums', 'Batería'], ['bass', 'Bajo']],
+        hint: 'También con la tecla B.',
+      },
+    ],
+  },
+  {
+    title: 'Bajo',
+    showWhen: isBass,
+    controls: [
+      {
+        key: 'bassModel', type: 'select', label: 'Bajo',
+        options: MODELS.map((m) => [m.id, m.name]),
+      },
+      { id: 'bassModelNote', type: 'note', text: '' },
+      { key: 'bassTech', type: 'select', label: 'Técnica', options: TECHNIQUES },
+      { key: 'bassStrings', type: 'select', label: 'Cuerdas', number: true, options: [[4, '4 cuerdas (E A D G)'], [5, '5 cuerdas (B E A D G)'], [6, '6 cuerdas (B E A D G C)']] },
+      { key: 'bassTuning', type: 'select', label: 'Afinación', options: TUNINGS },
+      {
+        key: 'bassHand', type: 'select', label: 'Soy',
+        options: [['right', 'Diestro (mástil con la izquierda, pulso con la derecha)'], ['left', 'Zurdo (mástil con la derecha, pulso con la izquierda)']],
+      },
+      { id: 'bassHelp', type: 'note', text: 'La mano del mástil fija el traste: llévala hacia la derecha (hacia el cuerpo) para notas más agudas; antes de la cejuela, la cuerda suena al aire. La otra mano puntea: pasa la punta de un dedo por una cuerda, de arriba a abajo o al revés. Cuanto más rápido, más fuerte suena.' },
+      {
+        key: 'bassFingers', type: 'select', label: 'Dedos que pulsan',
+        options: [['im', 'Índice y medio'], ['imr', 'Índice, medio y anular'], ['all', 'Los cinco (con pulgar)']],
+      },
+      { key: 'bassSens', type: 'range', label: 'Sensibilidad de la pulsación', min: 0.3, max: 3, step: 0.05, fmt: (v) => v.toFixed(2), hint: 'Más alto = suenan pulsaciones más suaves. Si suenan cuerdas sin querer al mover la mano, bájalo o marca "Solo cuentan los dedos".' },
+      { key: 'bassFingerOnly', type: 'checkbox', label: 'Solo cuentan los dedos (ignora mover toda la mano)' },
+      {
+        key: 'bassFretPoint', type: 'select', label: 'Punto del mástil',
+        options: [['palm', 'Centro de la palma'], ['index', 'Punta del índice (más preciso)']],
+      },
+      { key: 'bassFrets', type: 'range', label: 'Trastes', min: 5, max: 24, step: 1, hint: 'Menos trastes = casillas más anchas y más fáciles de acertar.' },
+      { key: 'bassY', type: 'range', label: 'Altura del bajo', min: 0.25, max: 0.85, step: 0.01, fmt: (v) => v.toFixed(2) },
+      { key: 'bassSpread', type: 'range', label: 'Separación de las cuerdas', min: 0.12, max: 0.5, step: 0.01, fmt: (v) => v.toFixed(2) },
+      { key: 'bassNeck', type: 'range', label: 'Largo del mástil', min: 0.35, max: 0.75, step: 0.01, fmt: (v) => v.toFixed(2) },
+      { key: 'bassShowHands', type: 'checkbox', label: 'Dibujar el esqueleto de las manos' },
+    ],
+  },
+  {
     title: 'Qué detectar',
+    showWhen: isDrums,
     controls: [
       {
         key: 'source', type: 'select', label: 'Fuente de golpes',
@@ -61,6 +110,7 @@ export const SCHEMA = [
   },
   {
     title: 'Batería (piezas)',
+    showWhen: isDrums,
     controls: [
       { key: 'kitOn', type: 'checkbox', label: 'Batería completa (si la desmarcas, todo suena como caja)' },
       { key: 'kitShow', type: 'checkbox', label: 'Mostrar las piezas sobre el video', showWhen: (s) => s.kitOn },
@@ -81,6 +131,7 @@ export const SCHEMA = [
   },
   {
     title: 'Pies (bombo y pedal)',
+    showWhen: isDrums,
     controls: [
       {
         key: 'useFeet', type: 'checkbox', label: 'Usar los pies',
@@ -97,15 +148,15 @@ export const SCHEMA = [
     title: 'Sincronía golpe ↔ sonido',
     controls: [
       {
-        id: 'syncHelp', type: 'note',
+        id: 'syncHelp', type: 'note', showWhen: isDrums,
         text: 'La cámara tarda en mandar cada imagen y el audio tarda en salir, así que el sonido llega después de tu golpe real. Prueba en este orden:',
       },
       {
-        key: 'lookaheadMs', type: 'range', label: '1. Anticipación', min: 0, max: 250, step: 5, fmt: ms,
+        key: 'lookaheadMs', type: 'range', label: '1. Anticipación', showWhen: isDrums, min: 0, max: 250, step: 5, fmt: ms,
         hint: 'El programa adivina cuándo vas a frenar y suena antes. Sube hasta que el sonido coincida con el golpe real de tu mano; si empieza a sonar antes de golpear o a doblar golpes, bájalo.',
       },
       {
-        key: 'decel', type: 'range', label: '2. Punto de disparo', min: 0.1, max: 0.9, step: 0.05,
+        key: 'decel', type: 'range', label: '2. Punto de disparo', showWhen: isDrums, min: 0.1, max: 0.9, step: 0.05,
         fmt: (v) => v.toFixed(2),
         hint: 'Más alto = suena antes (a mitad del frenado). Más bajo = espera a que la baqueta se detenga.',
       },
@@ -123,11 +174,11 @@ export const SCHEMA = [
     title: 'Detección del golpe',
     controls: [
       {
-        key: 'sensitivity', type: 'range', label: 'Sensibilidad', min: 0.3, max: 3, step: 0.05,
+        key: 'sensitivity', type: 'range', label: 'Sensibilidad', showWhen: isDrums, min: 0.3, max: 3, step: 0.05,
         fmt: (v) => v.toFixed(2), hint: 'Más alto = dispara con golpes más suaves.',
       },
       {
-        key: 'refractoryMs', type: 'range', label: 'Tiempo entre golpes', min: 40, max: 250, step: 5, fmt: ms,
+        key: 'refractoryMs', type: 'range', label: 'Tiempo entre golpes', showWhen: isDrums, min: 40, max: 250, step: 5, fmt: ms,
         hint: 'Evita dobles disparos. Bájalo para redobles rápidos.',
       },
       {
@@ -156,7 +207,7 @@ export const SCHEMA = [
     controls: [
       {
         id: 'recToggle', type: 'button', label: '● Grabar audio', action: 'recToggle',
-        hint: 'Graba lo que suena de la batería (no el micrófono) y al detener descarga un archivo .wav sin compresión. También con el botón de arriba o la tecla R.',
+        hint: 'Graba lo que suena (no el micrófono) y al detener descarga un archivo .wav sin compresión. También con el botón de arriba o la tecla R.',
       },
       { id: 'recNote', type: 'note', text: '' },
       { id: 'recPreview', type: 'audio' },
@@ -164,6 +215,7 @@ export const SCHEMA = [
   },
   {
     title: 'Calibración automática (micrófono)',
+    showWhen: isDrums,
     controls: [
       {
         id: 'calHelp', type: 'note',
@@ -236,8 +288,10 @@ export class Panel {
   }
 
   #build() {
+    this.groups = [];
     for (const g of SCHEMA) {
       const box = el('details', { class: 'grp', open: '' }, el('summary', { text: g.title }));
+      this.groups.push({ box, def: g });
       for (const def of g.controls) box.append(this.#control(def));
       this.root.append(box);
     }
@@ -292,6 +346,7 @@ export class Panel {
   /** Vuelca `settings` en los controles y muestra/oculta lo que corresponda. */
   refresh(settings = this.settings) {
     this.settings = settings;
+    for (const { box, def } of this.groups) box.hidden = !!(def.showWhen && !def.showWhen(settings));
     for (const { def, wrap, input, out } of this.controls.values()) {
       if (def.key && input && def.type !== 'button') {
         const v = settings[def.key];

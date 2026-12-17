@@ -1,6 +1,23 @@
 // Ajustes del usuario. Se guardan en localStorage para no tener que recalibrar cada vez.
 
 export const DEFAULTS = {
+  // Instrumento
+  instrument: 'drums',   // 'drums' | 'bass'
+  // Bajo
+  bassModel: 'jazz',     // ver MODELS en bass/bass.js
+  bassTech: 'dedos',     // dedos | pua | apagado | slap
+  bassStrings: 4,        // 4 | 5 | 6
+  bassTuning: 'standard',
+  bassHand: 'right',     // 'right' = diestro (mástil con la izquierda) | 'left' = zurdo
+  bassFrets: 12,         // trastes visibles/tocables
+  bassFretPoint: 'palm', // 'palm' | 'index': qué punto de la mano del mástil marca el traste
+  bassFingers: 'im',     // 'im' índice+medio | 'imr' +anular | 'all' los cinco
+  bassSens: 1,
+  bassFingerOnly: false, // ignorar el movimiento de toda la mano, solo cuentan los dedos
+  bassY: 0.55,           // altura de las cuerdas
+  bassSpread: 0.3,       // separación entre la primera y la última cuerda
+  bassNeck: 0.55,        // largo del mástil (fracción del ancho)
+  bassShowHands: true,   // dibujar el esqueleto de las manos
   // Qué se detecta
   source: 'pose',        // 'pose' (muñecas) | 'stick' (baquetas por color)
   // Baquetas (color)
