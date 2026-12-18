@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "start": "python3 -m http.server 5190",
-    "test": "node test/hitDetector.test.js && node test/colorBlobs.test.js && node test/tip.test.js && node test/frameQueue.test.js && node test/rollingStats.test.js && node test/calibration.test.js && node test/kit.test.js && node test/wav.test.js && node test/probe.test.js && node test/bass.test.js && node test/bassTracker.test.js"
+    "test": "node test/hitDetector.test.js && node test/colorBlobs.test.js && node test/tip.test.js && node test/frameQueue.test.js && node test/rollingStats.test.js && node test/calibration.test.js && node test/kit.test.js && node test/wav.test.js && node test/probe.test.js && node test/bass.test.js && node test/bassTracker.test.js && node test/bodyFollow.test.js"
   }
 }

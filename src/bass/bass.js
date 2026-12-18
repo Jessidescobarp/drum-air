@@ -194,7 +194,7 @@ export class StringPlucker {
    * @param {{id:string,s:number,v:number,pv?:number,t:number}[]} tips  puntas ya suavizadas, en coordenadas locales
    *   (pv = v de la palma, solo para "solo cuentan los dedos")
    * @param {ReturnType<typeof makeLayout>} layout
-   * @param {{sens?:number,fingerOnly?:boolean}&Partial<typeof PLUCK_DEFAULTS>} cfg
+   * @param {{sens?:number,palmComp?:number,fingerOnly?:boolean}&Partial<typeof PLUCK_DEFAULTS>} cfg
    * @returns {{string:number,velocity:number,speed:number,id:string,t:number}[]}
    */
   update(tips, layout, cfg = {}) {
@@ -205,13 +205,15 @@ export class StringPlucker {
     const seen = new Set();
     for (const tip of tips) {
       seen.add(tip.id);
-      const p = this.prev.get(tip.id);
+      // si el bajo se movió (sigue al cuerpo), la posición previa viene ya recalculada en la disposición actual
+      const p = tip.prev ?? this.prev.get(tip.id);
       this.prev.set(tip.id, { s: tip.s, v: tip.v, pv: tip.pv ?? tip.v, t: tip.t });
       if (!p) continue;
       const dt = tip.t - p.t;
       if (dt <= 0 || dt > 120) continue;
       let dv = tip.v - p.v;
-      if (c.fingerOnly) dv -= (tip.pv ?? tip.v) - p.pv; // quita lo que se movió toda la mano
+      const comp = c.palmComp ?? (c.fingerOnly ? 1 : 0);   // 0..1: cuánto se descuenta lo que se movió toda la mano
+      if (comp) dv -= comp * ((tip.pv ?? tip.v) - p.pv);
       const speed = Math.abs(dv) / (dt / 1000);
       if (speed < minS) continue;
       for (let i = 0; i < layout.count; i++) {

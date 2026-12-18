@@ -55,6 +55,11 @@ export class PoseSource extends HitPointSource {
     }
   }
 
+  /** Landmarks crudos (x sin espejo) de la primera persona, o null. Sirve para seguir el cuerpo. */
+  landmarks(video, tMs) {
+    return this.landmarker.detectForVideo(video, tMs).landmarks?.[0] ?? null;
+  }
+
   detect(video, tMs) {
     const result = this.landmarker.detectForVideo(video, tMs);
     const lms = result.landmarks?.[0];

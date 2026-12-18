@@ -13,7 +13,8 @@ export const DEFAULTS = {
   bassPress: 'curl',     // 'curl' = pisa el dedo doblado sobre el mástil | 'over' = basta con ponerlo encima
   bassFingers: 'imrp',   // dedos que puntean: 'im' | 'imr' | 'imrp' (cuatro, sin pulgar) | 'all' los cinco
   bassSens: 1.2,
-  bassFingerOnly: false, // ignorar el movimiento de toda la mano, solo cuentan los dedos
+  bassPalmComp: 0.7,     // 0..1: cuánto se descuenta el movimiento de toda la mano al medir la pulsación (1 = solo cuentan los dedos)
+  bassFollow: 'body',    // 'body' = el bajo sigue tu cuerpo (hombros) | 'fixed' = queda fijo en pantalla
   bassPosX: 0.82,        // posición del puente (0..1 del ancho)
   bassPosY: 0.68,        // posición del puente (0..1 del alto)
   bassAngle: 28,         // inclinación del mástil en grados

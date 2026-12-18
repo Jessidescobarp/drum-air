@@ -107,6 +107,14 @@ assert.equal(p.update([tip(1, -0.03, 16, { pv: -0.06 })], lay, { fingerOnly: tru
 // ... pero un dedo que se mueve respecto a la palma sí
 p = mk(); p.update([tip(1, 0.03, 0, { pv: 0 })], lay, { fingerOnly: true });
 assert.equal(p.update([tip(1, -0.03, 16, { pv: 0 })], lay, { fingerOnly: true }).length, 1);
+// compensación parcial de la palma: a medias, un movimiento mixto de mano y dedo sigue sonando
+p = mk(); p.update([tip(1, 0.03, 0, { pv: 0 })], lay, { palmComp: 0.5 });
+assert.equal(p.update([tip(1, -0.03, 16, { pv: -0.03 })], lay, { palmComp: 0.5 }).length, 1);
+p = mk(); p.update([tip(1, 0.03, 0, { pv: 0 })], lay, { palmComp: 1 });
+assert.equal(p.update([tip(1, -0.03, 16, { pv: -0.06 })], lay, { palmComp: 1 }).length, 0);
+// si el bajo se movió, la posición previa viene recalculada: un dedo quieto no cruza nada aunque se desplacen las cuerdas
+p = mk(); p.update([tip(1, 0.03, 0)], lay, {});
+assert.equal(p.update([tip(1, 0.03, 16, { prev: { s: sIn, v: vOf(1, 0.03), pv: 0, t: 0 } })], lay, {}).length, 0);
 // un hueco largo de frames (dedo perdido) no dispara
 p = mk(); p.update([tip(1, 0.2, 0)], lay, {});
 assert.equal(p.update([tip(1, -0.2, 400)], lay, {}).length, 0);

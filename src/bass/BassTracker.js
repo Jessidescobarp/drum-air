@@ -30,6 +30,7 @@ export class BassTracker {
     this.prevX = {};
     this.stringFrets = [];
     this.fingerState = new Map(); // dedo -> {string, fret, down}
+    this.prevTips = new Map();    // dedo que puntea -> {x, y, px, py, t} en pantalla (el bajo puede moverse)
     this.fretSeenAt = -1e9;
     this.last = null; // {string, midi, fret, velocity, t}
   }
@@ -55,6 +56,7 @@ export class BassTracker {
     this.prevX = {};
     this.prevRole = {};
     this.fingerState.clear();
+    this.prevTips.clear();
     this.stringFrets = [];
   }
 
@@ -129,10 +131,19 @@ export class BassTracker {
       this.prevX.pluckX = palm.x;
       const pv = layout.toLocal(palm.x, palm.y).v;
       const tips = ids.map((n) => {
-        const loc = layout.toLocal(pts[TIP[n]].x, pts[TIP[n]].y);
-        return { id: n, s: loc.s, v: loc.v, pv, t };
+        const q = pts[TIP[n]];
+        const loc = layout.toLocal(q.x, q.y);
+        const o = this.prevTips.get(n);
+        let prev;
+        if (o) { // dónde estaba el dedo en el frame anterior, medido en la disposición de ahora
+          const l0 = layout.toLocal(o.x, o.y), lp = layout.toLocal(o.px, o.py);
+          prev = { s: l0.s, v: l0.v, pv: lp.v, t: o.t };
+        }
+        this.prevTips.set(n, { x: q.x, y: q.y, px: palm.x, py: palm.y, t });
+        return { id: n, s: loc.s, v: loc.v, pv, t, prev };
       });
-      const events = this.plucker.update(tips, layout, { sens: cfg.sens, fingerOnly: cfg.fingerOnly });
+      for (const k of [...this.prevTips.keys()]) if (!ids.includes(k)) this.prevTips.delete(k);
+      const events = this.plucker.update(tips, layout, { sens: cfg.sens, fingerOnly: cfg.fingerOnly, palmComp: cfg.palmComp });
       for (const e of events) {
         e.fret = out.stringFrets[e.string] || 0;
         e.midi = strings[e.string] + e.fret;
@@ -142,6 +153,7 @@ export class BassTracker {
       out.pluckHand = { pts, palm, tips: ids };
     } else {
       this.plucker.reset();
+      this.prevTips.clear();
     }
     return out;
   }

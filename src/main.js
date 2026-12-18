@@ -15,6 +15,7 @@ import { DEFAULTS, loadSettings, saveSettings } from './config/settings.js';
 import { HandSource } from './tracking/HandSource.js';
 import { BassEngine } from './audio/BassEngine.js';
 import { BassTracker } from './bass/BassTracker.js';
+import { BodyFollow } from './bass/BodyFollow.js';
 import { BassOverlay } from './ui/BassOverlay.js';
 import { resolveType, noteName, stringNotes } from './bass/bass.js';
 
@@ -40,6 +41,9 @@ const hands = new HandSource();            // manos y dedos (instrumento bajo)
 const bassEngine = new BassEngine(audio);
 const bassTracker = new BassTracker();
 const bassView = new BassOverlay();
+const bodyFollow = new BodyFollow();
+let lastBodyT = -1e9;
+const followBody = () => isBass() && settings.bassFollow === 'body' && ready.has('pose');
 const isBass = () => settings.instrument === 'bass';
 const view = $('view');             // imagen retrasada (solo se ve si "Retardo de la imagen" > 0)
 const viewCtx = view.getContext('2d');
@@ -169,6 +173,7 @@ async function switchInstrument() {
     if (isBass()) {
       await ensureHands();
       await ensureBass();
+      if (settings.bassFollow === 'body') await ensurePose().catch((e) => setMsg('No pude cargar el seguimiento del cuerpo; el bajo queda fijo: ' + (e.message || e)));
     } else if (!ready.has(settings.source)) {
       setMsg('Cargando…');
       await active.init();
@@ -182,18 +187,29 @@ async function switchInstrument() {
 }
 
 function bassCfg() {
-  return {
+  const aspect = overlay.canvas.width / overlay.canvas.height;
+  const cfg = {
     count: settings.bassStrings, tuning: settings.bassTuning, frets: settings.bassFrets,
     lefty: settings.bassHand === 'left', press: settings.bassPress, fingers: settings.bassFingers,
-    sens: settings.bassSens, fingerOnly: settings.bassFingerOnly,
+    sens: settings.bassSens, palmComp: settings.bassPalmComp,
     gap: settings.bassGap, size: settings.bassSize, angle: settings.bassAngle, bx: settings.bassPosX, by: settings.bassPosY,
-    aspect: overlay.canvas.width / overlay.canvas.height,
+    aspect,
     smoothing: { minCutoff: settings.smoothMin, beta: settings.smoothBeta },
   };
+  if (followBody()) {
+    const o = bodyFollow.layout({ bx: cfg.bx, by: cfg.by, size: cfg.size, angle: cfg.angle }, aspect, cfg.lefty);
+    if (o) Object.assign(cfg, o);
+  }
+  return cfg;
 }
 
 // Un frame del bajo: detecta las manos, las convierte en notas y las toca.
 function bassStep(t) {
+  // el cuerpo se mueve despacio: basta mirarlo unas 8 veces por segundo
+  if (followBody() && t - lastBodyT > 120) {
+    lastBodyT = t;
+    try { bodyFollow.update(pose.landmarks(video, t), t, overlay.canvas.width / overlay.canvas.height); } catch { /* sin cuerpo este frame */ }
+  }
   const seen = hands.detect(video, t);
   const out = bassTracker.update(seen, t, bassCfg());
   out.handsN = seen.length;
@@ -602,6 +618,10 @@ const panel = new Panel($('panel'), {
       if (started) ensureBass().catch((e) => setMsg('No pude cargar el sonido del bajo: ' + (e.message || e)));
     }
     if (['bassHand', 'bassStrings', 'bassTuning'].includes(key)) bassTracker.reset();
+    if (key === 'bassFollow') {
+      bassTracker.reset();
+      if (value === 'body' && started) ensurePose().catch((e) => setMsg('No pude cargar el seguimiento del cuerpo: ' + (e.message || e)));
+    }
     if (key === 'useFeet' && value && started) {
       ensurePose().catch((e) => setMsg('No pude cargar el modelo de pose para los pies: ' + (e.message || e)));
     }
@@ -671,7 +691,7 @@ const panel = new Panel($('panel'), {
 applyAll();
 hint();
 panel.setNote('bassModelNote', bassNoteText());
-window.__drumAir = { settings, bassEngine, bassTracker, hands, audio }; // para las pruebas automáticas
+window.__drumAir = { settings, bassEngine, bassTracker, bodyFollow, hands, audio }; // para las pruebas automáticas
 
 // ---------------------------------------------------------------- arranque y eventos
 startBtn.addEventListener('click', async () => {
@@ -686,6 +706,7 @@ startBtn.addEventListener('click', async () => {
     if (isBass()) {
       await ensureHands();
       await ensureBass();
+      if (settings.bassFollow === 'body') await ensurePose().catch((e) => setMsg('No pude cargar el seguimiento del cuerpo; el bajo queda fijo: ' + (e.message || e)));
     } else if (!ready.has(settings.source)) {
       setMsg(settings.source === 'pose'
         ? 'Cargando modelo de pose (la primera vez tarda unos segundos)…'
@@ -762,7 +783,7 @@ async function pickWithCountdown() {
 // Los pies necesitan el modelo de pose aunque se golpee con baquetas.
 async function ensurePose() {
   if (ready.has('pose')) return;
-  setMsg('Cargando el modelo de pose para los pies (la primera vez tarda unos segundos)…');
+  setMsg('Cargando el modelo de pose (la primera vez tarda unos segundos)…');
   await pose.init();
   ready.add('pose');
   applyAll();
